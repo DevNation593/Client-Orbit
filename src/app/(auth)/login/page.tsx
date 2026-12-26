@@ -7,7 +7,7 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { AuthCard } from "@/features/auth/components/auth-card";
 import { authApi } from "@/features/auth/api";
-import { applyServerErrors } from "@/features/auth/utils";
+import { applyServerErrors, safeNextPath } from "@/features/auth/utils";
 import { useAuthStore } from "@/lib/auth-store";
 import { ApiError } from "@/lib/api/error";
 import { Button } from "@/components/ui/button";
@@ -40,7 +40,7 @@ export default function LoginPage() {
         device_name: "vantex-web",
       });
       setSession(session);
-      router.replace("/");
+      router.replace(safeNextPath(window.location.search));
     } catch (error) {
       applyServerErrors(error, setError);
       if (

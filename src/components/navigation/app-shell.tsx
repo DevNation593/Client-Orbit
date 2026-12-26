@@ -17,7 +17,9 @@ export function AppShell({ children }: Readonly<{ children: ReactNode }>) {
 
   useEffect(() => {
     if (ready && !user)
-      router.replace(`/login?next=${encodeURIComponent(pathname)}`);
+      router.replace(
+        `/login?next=${encodeURIComponent(pathname + window.location.search)}`,
+      );
   }, [pathname, ready, router, user]);
 
   if (!ready || !user)

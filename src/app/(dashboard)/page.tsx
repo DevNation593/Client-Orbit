@@ -6,20 +6,27 @@ import {
   BriefcaseBusiness,
   CheckCircle2,
   ContactRound,
-  MoreHorizontal,
   Plus,
   TrendingUp,
   UsersRound,
 } from "lucide-react";
 import { useMemo } from "react";
-import { useContacts, useDeals, useLeads, useTasks } from "@/hooks/use-crm";
+import {
+  useAllDeals,
+  useContacts,
+  useLeads,
+  usePipelines,
+  useTasks,
+} from "@/hooks/use-crm";
+import { StageChart } from "@/features/deals/components/stage-chart";
+import { dealOutcome, formatTotals } from "@/features/deals/metrics";
+import type { Task } from "@/types/domain";
 import { formatCurrency, formatRelativeDate } from "@/lib/utils";
 import { PageHeader } from "@/components/common/page-header";
 import { Avatar } from "@/components/common/avatar";
 import { ErrorState } from "@/components/common/async-state";
 import { Can } from "@/components/common/can";
 import { StatusBadge } from "@/components/common/status-badge";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
 export default function DashboardPage() {
@@ -29,49 +36,57 @@ export default function DashboardPage() {
     sort: "created_at",
     direction: "desc",
   });
-  const leads = useLeads({
-    page: 1,
-    per_page: 8,
-    sort: "created_at",
-    direction: "desc",
+  const leads = useLeads({ page: 1, per_page: 1 });
+  const convertedLeads = useLeads(withStatus("converted", 1));
+  const lostLeads = useLeads(withStatus("lost", 1));
+  const deals = useAllDeals();
+  const pipelines = usePipelines();
+  const pendingTasks = useTasks({
+    ...withStatus("pending", 5),
+    ...byDueDate,
   });
-  const deals = useDeals({
-    page: 1,
-    per_page: 8,
-    sort: "created_at",
-    direction: "desc",
+  const startedTasks = useTasks({
+    ...withStatus("in_progress", 5),
+    ...byDueDate,
   });
-  const tasks = useTasks({
-    page: 1,
-    per_page: 8,
-    sort: "due_at",
-    direction: "asc",
-  });
-  const hasError =
-    contacts.isError || leads.isError || deals.isError || tasks.isError;
-  const loading =
-    contacts.isLoading || leads.isLoading || deals.isLoading || tasks.isLoading;
-  const pipelineValue = useMemo(
-    () =>
-      deals.data?.items.reduce(
-        (total, deal) => total + Number(deal.value),
-        0,
-      ) ?? 0,
+
+  const activeLeads =
+    leads.data && convertedLeads.data && lostLeads.data
+      ? leads.data.meta.total -
+        convertedLeads.data.meta.total -
+        lostLeads.data.meta.total
+      : undefined;
+  const openDeals = useMemo(
+    () => deals.data?.items.filter((deal) => dealOutcome(deal) === "open"),
     [deals.data?.items],
   );
-  const openTasks =
-    tasks.data?.items.filter(
-      (task) => task.status !== "completed" && task.status !== "cancelled",
-    ) ?? [];
+  const topDeals = [...(openDeals ?? [])]
+    .sort((a, b) => Number(b.value) - Number(a.value))
+    .slice(0, 4);
+  const pipeline =
+    pipelines.data?.find((entry) => entry.is_default) ?? pipelines.data?.[0];
+  const openTaskCount =
+    pendingTasks.data && startedTasks.data
+      ? pendingTasks.data.meta.total + startedTasks.data.meta.total
+      : undefined;
+  const nextTasks = [
+    ...(pendingTasks.data?.items ?? []),
+    ...(startedTasks.data?.items ?? []),
+  ]
+    .sort((a, b) => compareDue(a, b))
+    .slice(0, 5);
 
-  if (hasError && !contacts.data && !leads.data && !deals.data && !tasks.data)
+  if (contacts.isError && leads.isError && deals.isError && pendingTasks.isError)
     return (
       <ErrorState
         onRetry={() => {
           void contacts.refetch();
           void leads.refetch();
           void deals.refetch();
-          void tasks.refetch();
+          void pendingTasks.refetch();
+          void startedTasks.refetch();
+          void convertedLeads.refetch();
+          void lostLeads.refetch();
         }}
       />
     );
@@ -96,84 +111,57 @@ export default function DashboardPage() {
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <KpiCard
           label="Contactos"
-          value={contacts.data?.meta.total ?? 0}
+          value={contacts.data?.meta.total}
           detail="en tu base activa"
           icon={<ContactRound size={20} />}
           tone="purple"
-          loading={loading}
         />
         <KpiCard
           label="Leads activos"
-          value={leads.data?.meta.total ?? 0}
+          value={activeLeads}
           detail="por trabajar"
           icon={<UsersRound size={20} />}
           tone="blue"
-          loading={loading}
         />
         <KpiCard
           label="Valor en pipeline"
-          value={formatCurrency(pipelineValue)}
-          detail="muestra actual"
+          value={openDeals && formatTotals(openDeals)}
+          detail={
+            deals.data?.complete === false
+              ? `${deals.data.items.length} oportunidades más recientes`
+              : "en oportunidades abiertas"
+          }
           icon={<BriefcaseBusiness size={20} />}
           tone="orange"
-          loading={loading}
         />
         <KpiCard
           label="Tareas abiertas"
-          value={openTasks.length}
+          value={openTaskCount}
           detail="requieren seguimiento"
           icon={<CheckCircle2 size={20} />}
           tone="green"
-          loading={loading}
         />
       </div>
       <div className="mt-6 grid gap-6 xl:grid-cols-[1.55fr_1fr]">
         <Card>
           <CardHeader>
             <div>
-              <CardTitle>Actividad comercial</CardTitle>
+              <CardTitle>Oportunidades abiertas por etapa</CardTitle>
               <p className="text-muted mt-1 text-xs">
-                Distribución de los registros recientes
+                {pipeline?.name ?? "Pipeline predeterminado"}
               </p>
             </div>
-            <Button aria-label="Más opciones" size="icon" variant="ghost">
-              <MoreHorizontal size={18} />
-            </Button>
           </CardHeader>
           <CardContent>
-            <div className="border-border flex h-52 items-end gap-2 border-b border-l px-4 pt-6 pb-0 sm:gap-4">
-              {[36, 52, 42, 70, 56, 86, 64, 78, 62, 92, 74, 88].map(
-                (height, index) => (
-                  <div
-                    className="group flex h-full flex-1 flex-col justify-end"
-                    key={index}
-                  >
-                    <div
-                      className="bg-brand/80 group-hover:bg-brand relative rounded-t-lg transition-all"
-                      style={{ height: `${height}%` }}
-                    >
-                      <span className="text-brand absolute -top-6 left-1/2 hidden -translate-x-1/2 text-[10px] font-bold group-hover:block">
-                        {height}
-                      </span>
-                    </div>
-                  </div>
-                ),
-              )}
-            </div>
-            <div className="text-muted mt-4 flex items-center justify-between text-xs">
-              <span>Hace 12 semanas</span>
-              <span>Semana actual</span>
-            </div>
-            <div className="text-muted mt-5 flex flex-wrap gap-5 text-xs">
-              <span className="inline-flex items-center gap-2">
-                <i className="bg-brand h-2 w-2 rounded-full" />
-                Registros creados
-              </span>
-              <span className="inline-flex items-center gap-2">
-                <i className="h-2 w-2 rounded-full bg-[#c5c8ff]" />
-                Conversión estimada
-              </span>
-            </div>
+            {deals.isError || pipelines.isError ? (
+              <p className="text-muted py-8 text-center text-sm">
+                No se pudieron cargar las oportunidades.
+              </p>
+            ) : deals.isLoading || pipelines.isLoading ? (
+              <p className="text-muted py-8 text-center text-sm">Cargando…</p>
+            ) : (
+              <StageChart deals={openDeals ?? []} pipeline={pipeline} />
+            )}
           </CardContent>
         </Card>
         <Card>
@@ -189,8 +177,8 @@ export default function DashboardPage() {
             </Link>
           </CardHeader>
           <CardContent className="space-y-1">
-            {openTasks.length ? (
-              openTasks.slice(0, 5).map((task) => (
+            {nextTasks.length ? (
+              nextTasks.map((task) => (
                 <Link
                   className="hover:bg-surface-subtle flex items-center gap-3 rounded-xl p-2.5 transition-colors"
                   href="/tasks"
@@ -277,8 +265,8 @@ export default function DashboardPage() {
             </Link>
           </CardHeader>
           <CardContent className="space-y-4">
-            {deals.data?.items.length ? (
-              deals.data.items.slice(0, 4).map((deal) => (
+            {topDeals.length ? (
+              topDeals.map((deal) => (
                 <div className="flex items-center gap-3" key={deal.id}>
                   <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-orange-50 text-orange-600">
                     <TrendingUp size={17} />
@@ -308,20 +296,35 @@ export default function DashboardPage() {
   );
 }
 
+const byDueDate = { sort: "due_at", direction: "asc" };
+
+function withStatus(status: string, perPage: number) {
+  return {
+    page: 1,
+    per_page: perPage,
+    "filter[status][operator]": "eq",
+    "filter[status][value]": status,
+  };
+}
+
+/** Earliest first; tasks without a due date go last. */
+function compareDue(a: Task, b: Task) {
+  if (!a.due_at || !b.due_at) return Number(!a.due_at) - Number(!b.due_at);
+  return new Date(a.due_at).getTime() - new Date(b.due_at).getTime();
+}
+
 function KpiCard({
   label,
   value,
   detail,
   icon,
   tone,
-  loading,
 }: {
   label: string;
-  value: string | number;
+  value?: string | number;
   detail: string;
   icon: React.ReactNode;
   tone: "purple" | "blue" | "orange" | "green";
-  loading: boolean;
 }) {
   const tones = {
     purple: "bg-brand-soft text-brand",
@@ -338,14 +341,10 @@ function KpiCard({
           >
             {icon}
           </span>
-          <span className="text-success inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-1 text-[10px] font-bold">
-            <TrendingUp size={11} />
-            +8.2%
-          </span>
         </div>
         <p className="text-muted mt-5 text-sm font-semibold">{label}</p>
         <p className="mt-1 text-2xl font-bold tracking-tight">
-          {loading ? "—" : value}
+          {value ?? "—"}
         </p>
         <p className="text-muted mt-1 text-xs">{detail}</p>
       </CardContent>

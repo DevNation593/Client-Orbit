@@ -79,6 +79,36 @@ export function useDeals(query?: QueryParams) {
     queryFn: () => crmApi.deals.list(query),
   });
 }
+const ALL_DEALS_MAX_PAGES = 10;
+
+/** Loads every deal, newest first, up to 1,000; `complete` tells if some were left out. */
+export function useAllDeals() {
+  return useQuery({
+    queryKey: ["deals", "all"],
+    queryFn: async () => {
+      const load = (page: number) =>
+        crmApi.deals.list({
+          page,
+          per_page: 100,
+          sort: "created_at",
+          direction: "desc",
+        });
+      const first = await load(1);
+      const lastPage = first.meta.last_page ?? 1;
+      const rest = await Promise.all(
+        Array.from(
+          { length: Math.min(lastPage, ALL_DEALS_MAX_PAGES) - 1 },
+          (_, index) => load(index + 2),
+        ),
+      );
+      return {
+        items: [first, ...rest].flatMap((result) => result.items),
+        total: first.meta.total,
+        complete: lastPage <= ALL_DEALS_MAX_PAGES,
+      };
+    },
+  });
+}
 export function useDeal(id: number) {
   return useQuery({
     queryKey: queryKeys.deal(id),

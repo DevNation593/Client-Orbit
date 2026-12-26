@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { LayoutGrid, List, Plus } from "lucide-react";
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { useDeals, usePipelines, useUpdateDeal } from "@/hooks/use-crm";
 import { usePersistedState } from "@/hooks/use-persisted-state";
 import { formatCurrency } from "@/lib/utils";
@@ -25,6 +25,12 @@ export default function DealsPage() {
     "deals.pipeline",
     null,
   );
+  const requestedPipelineId = Number(useSearchParams().get("pipeline"));
+  // Declared after usePersistedState so the link wins over the saved value.
+  useEffect(() => {
+    if (Number.isInteger(requestedPipelineId) && requestedPipelineId > 0)
+      setPipelineId(requestedPipelineId);
+  }, [requestedPipelineId, setPipelineId]);
   const [view, setView] = usePersistedState<"board" | "list">(
     "deals.view",
     "board",

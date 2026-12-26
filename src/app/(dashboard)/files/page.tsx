@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Download, FileText, MoreHorizontal, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { crmApi } from "@/lib/api/resources";
+import { openFile } from "@/lib/open-file";
 import type { FileRecord } from "@/types/domain";
 import { formatDate } from "@/lib/utils";
 import { PageHeader } from "@/components/common/page-header";
@@ -37,8 +38,7 @@ export default function FilesPage() {
     onSuccess: () => client.invalidateQueries({ queryKey: ["files"] }),
   });
   const download = async (item: FileRecord) => {
-    const result = await crmApi.files.download(item.id);
-    window.open(result.url, "_blank", "noopener,noreferrer");
+    await openFile(item.id);
   };
   return (
     <>

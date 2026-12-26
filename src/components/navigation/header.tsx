@@ -1,6 +1,7 @@
 "use client";
 
 import { Menu } from "lucide-react";
+import { roleLabel } from "@/features/auth/utils";
 import { useAuthStore } from "@/lib/auth-store";
 import { initials } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -36,7 +37,7 @@ export function Header({ onMenu }: { onMenu: () => void }) {
             <span className="block text-sm font-bold">
               {user?.name ?? "Usuario"}
             </span>
-            <span className="text-muted block text-xs">Administrador</span>
+            <span className="text-muted block text-xs">{roleLabel(user)}</span>
           </span>
           <span className="text-brand-strong flex h-9 w-9 items-center justify-center rounded-full bg-[#dfe2ff] text-xs font-bold">
             {initials(user?.name)}

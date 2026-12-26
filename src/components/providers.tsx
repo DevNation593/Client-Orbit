@@ -18,13 +18,25 @@ export function AppProviders({ children }: Readonly<{ children: ReactNode }>) {
 
   useEffect(() => {
     void bootstrap();
+    // Query keys do not include the tenant, so records from the previous
+    // session must go before the new one renders.
+    const unsubscribe = useAuthStore.subscribe((state, previous) => {
+      if (!previous.user) return;
+      if (!state.user) queryClient.clear();
+      else if (
+        state.user.id !== previous.user.id ||
+        state.tenant?.id !== previous.tenant?.id
+      )
+        void queryClient.resetQueries();
+    });
     const handleUnauthorized = () => {
       clear();
-      queryClient.clear();
     };
     window.addEventListener("crm:unauthorized", handleUnauthorized);
-    return () =>
+    return () => {
+      unsubscribe();
       window.removeEventListener("crm:unauthorized", handleUnauthorized);
+    };
   }, [bootstrap, clear, queryClient]);
 
   return (

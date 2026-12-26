@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
 import {
   ArrowUpRight,
   BriefcaseBusiness,
@@ -17,6 +18,7 @@ import type {
   Task,
 } from "@/types/domain";
 import { formatCurrency, formatDate, titleCase } from "@/lib/utils";
+import { openFile } from "@/lib/open-file";
 import { StatusBadge } from "./status-badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
@@ -45,6 +47,7 @@ export function Customer360Panels({
   relationsLoading = false,
   filesLoading = false,
 }: Customer360Props) {
+  const [downloadFailed, setDownloadFailed] = useState(false);
   return (
     <section aria-label="Customer 360" className="mt-6 space-y-6">
       <div className="grid gap-6 xl:grid-cols-2">
@@ -118,8 +121,7 @@ export function Customer360Panels({
                         {task.title}
                       </span>
                       <span className="text-muted mt-0.5 block text-xs">
-                        {formatDate(task.due_at)} ·{" "}
-                        {titleCase(task.priority)}
+                        {formatDate(task.due_at)} · {titleCase(task.priority)}
                       </span>
                     </span>
                     <StatusBadge value={task.status} />
@@ -145,7 +147,10 @@ export function Customer360Panels({
             </div>
           </CardHeader>
           <CardContent>
-            <CollectionState loading={relationsLoading} empty={!relations.length}>
+            <CollectionState
+              loading={relationsLoading}
+              empty={!relations.length}
+            >
               <div className="space-y-2">
                 {relations.map((relation) => {
                   const record = relationRecord(
@@ -206,13 +211,20 @@ export function Customer360Panels({
           <CardContent>
             <CollectionState loading={filesLoading} empty={!files.length}>
               <div className="space-y-2">
+                {downloadFailed ? (
+                  <p className="text-danger text-sm" role="alert">
+                    No se pudo descargar el archivo. Inténtalo de nuevo.
+                  </p>
+                ) : null}
                 {files.map((file) => (
-                  <a
-                    className="hover:bg-surface-subtle flex items-center gap-3 rounded-xl p-3"
-                    href={"/api/backend/files/" + file.id + "/download"}
+                  <button
+                    className="hover:bg-surface-subtle flex w-full items-center gap-3 rounded-xl p-3 text-left"
                     key={file.id}
-                    rel="noreferrer"
-                    target="_blank"
+                    onClick={() => {
+                      setDownloadFailed(false);
+                      openFile(file.id).catch(() => setDownloadFailed(true));
+                    }}
+                    type="button"
                   >
                     <span className="bg-brand-soft text-brand flex h-9 w-9 shrink-0 items-center justify-center rounded-lg">
                       <FileText size={16} />
@@ -222,11 +234,12 @@ export function Customer360Panels({
                         {file.filename}
                       </span>
                       <span className="text-muted mt-0.5 block text-xs">
-                        {formatFileSize(file.size)} · {formatDate(file.created_at)}
+                        {formatFileSize(file.size)} ·{" "}
+                        {formatDate(file.created_at)}
                       </span>
                     </span>
                     <ArrowUpRight className="text-muted" size={15} />
-                  </a>
+                  </button>
                 ))}
               </div>
             </CollectionState>
@@ -290,7 +303,8 @@ function relationRecord(
         ?.name ?? "Organización #" + id;
     href = "/organizations/" + id;
   } else if (normalizedType === "deal") {
-    label = deals.find((deal) => deal.id === numericId)?.name ?? "Oportunidad #" + id;
+    label =
+      deals.find((deal) => deal.id === numericId)?.name ?? "Oportunidad #" + id;
     href = "/deals/" + id;
   } else if (normalizedType === "lead") {
     label = "Lead #" + id;

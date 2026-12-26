@@ -5,7 +5,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { authApi } from "@/features/auth/api";
-import { applyServerErrors } from "@/features/auth/utils";
+import { applyServerErrors, roleLabel } from "@/features/auth/utils";
 import { useAuthStore } from "@/lib/auth-store";
 import { PageHeader } from "@/components/common/page-header";
 import { Avatar } from "@/components/common/avatar";
@@ -29,6 +29,7 @@ type FormValues = z.infer<typeof schema>;
 
 export default function ProfilePage() {
   const user = useAuthStore((state) => state.user);
+  const roleName = roleLabel(user);
   const [done, setDone] = useState(false);
   const {
     register,
@@ -59,9 +60,11 @@ export default function ProfilePage() {
             <Avatar name={user?.name} size="lg" />
             <h2 className="mt-4 text-lg font-bold">{user?.name}</h2>
             <p className="text-muted mt-1 text-sm">{user?.email}</p>
-            <p className="bg-brand-soft text-brand-strong mt-5 rounded-full px-3 py-1 text-xs font-bold">
-              Administrador del espacio
-            </p>
+            {roleName ? (
+              <p className="bg-brand-soft text-brand-strong mt-5 rounded-full px-3 py-1 text-xs font-bold">
+                {roleName}
+              </p>
+            ) : null}
           </CardContent>
         </Card>
         <Card>
