@@ -305,7 +305,7 @@ export function useUpdatePipeline() {
   return useInvalidateMutation(
     ({ id, body }: { id: number; body: unknown }) =>
       crmApi.pipelines.update(id, body),
-    ["pipelines"],
+    ["pipelines", "deals"],
   );
 }
 export function useDeletePipeline() {

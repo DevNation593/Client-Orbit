@@ -1,61 +1,25 @@
 "use client";
 
 import Link from "next/link";
-import { GitBranch, MoreHorizontal, Plus } from "lucide-react";
+import { GitBranch, Plus } from "lucide-react";
 import { useState } from "react";
-import {
-  useCreatePipeline,
-  useDeletePipeline,
-  usePipelines,
-} from "@/hooks/use-crm";
+import { useDeletePipeline, usePipelines } from "@/hooks/use-crm";
+import { PipelineForm } from "@/features/pipelines/components/pipeline-form";
+import type { Pipeline } from "@/types/domain";
+import { Can } from "@/components/common/can";
+import { RecordActions } from "@/components/common/record-actions";
 import { PageHeader } from "@/components/common/page-header";
 import { ErrorState, EmptyState } from "@/components/common/async-state";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
-import { Label } from "@/components/ui/label";
 
 export default function PipelinesPage() {
-  const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState<Pipeline | "new" | null>(null);
   const [removeId, setRemoveId] = useState<number | null>(null);
-  const [form, setForm] = useState({
-    name: "",
-    description: "",
-    stages: "Nuevo\nContactado\nPropuesta\nGanado",
-  });
   const pipelines = usePipelines();
-  const create = useCreatePipeline();
   const remove = useDeletePipeline();
-  const submit = async (event: React.FormEvent) => {
-    event.preventDefault();
-    const stageNames = form.stages
-      .split("\n")
-      .map((name) => name.trim())
-      .filter(Boolean);
-    await create.mutateAsync({
-      name: form.name,
-      description: form.description,
-      active: true,
-      is_default: !pipelines.data?.length,
-      stages: stageNames.map((name, index) => ({
-        name,
-        position: index + 1,
-        probability: Math.min(
-          100,
-          (index + 1) * Math.round(100 / Math.max(1, stageNames.length)),
-        ),
-      })),
-    });
-    setOpen(false);
-    setForm({
-      name: "",
-      description: "",
-      stages: "Nuevo\nContactado\nPropuesta\nGanado",
-    });
-  };
   return (
     <>
       <PageHeader
@@ -63,10 +27,12 @@ export default function PipelinesPage() {
         title="Pipelines"
         description="Configura etapas dinámicas para distintos procesos comerciales o industriales."
         action={
-          <Button onClick={() => setOpen(true)}>
-            <Plus size={16} />
-            Nuevo pipeline
-          </Button>
+          <Can permission="pipelines.manage">
+            <Button onClick={() => setEditing("new")}>
+              <Plus size={16} />
+              Nuevo pipeline
+            </Button>
+          </Can>
         }
       />
       {pipelines.isError ? (
@@ -80,14 +46,12 @@ export default function PipelinesPage() {
                   <span className="bg-brand-soft text-brand flex h-11 w-11 items-center justify-center rounded-2xl">
                     <GitBranch size={21} />
                   </span>
-                  <Button
-                    aria-label={`Eliminar ${pipeline.name}`}
-                    size="icon"
-                    variant="ghost"
-                    onClick={() => setRemoveId(pipeline.id)}
-                  >
-                    <MoreHorizontal size={17} />
-                  </Button>
+                  <RecordActions
+                    label={pipeline.name}
+                    onEdit={() => setEditing(pipeline)}
+                    onRemove={() => setRemoveId(pipeline.id)}
+                    permission="pipelines.manage"
+                  />
                 </div>
                 <div className="mt-5 flex items-start justify-between gap-3">
                   <div>
@@ -103,14 +67,16 @@ export default function PipelinesPage() {
                   ) : null}
                 </div>
                 <div className="mt-5 flex flex-wrap gap-2">
-                  {pipeline.stages.map((stage) => (
-                    <span
-                      className="border-border bg-surface-subtle rounded-lg border px-2.5 py-1.5 text-xs font-semibold"
-                      key={stage.id}
-                    >
-                      {stage.name}
-                    </span>
-                  ))}
+                  {[...pipeline.stages]
+                    .sort((a, b) => a.position - b.position)
+                    .map((stage) => (
+                      <span
+                        className="border-border bg-surface-subtle rounded-lg border px-2.5 py-1.5 text-xs font-semibold"
+                        key={stage.id}
+                      >
+                        {stage.name}
+                      </span>
+                    ))}
                 </div>
                 <Link
                   className="text-brand hover:text-brand-strong mt-5 inline-flex text-sm font-bold"
@@ -125,10 +91,12 @@ export default function PipelinesPage() {
       ) : (
         <EmptyState
           action={
-            <Button onClick={() => setOpen(true)}>
-              <Plus size={16} />
-              Crear pipeline
-            </Button>
+            <Can permission="pipelines.manage">
+              <Button onClick={() => setEditing("new")}>
+                <Plus size={16} />
+                Crear pipeline
+              </Button>
+            </Can>
           }
           description="Los pipelines controlan las etapas que aparecen en el tablero de oportunidades."
           title="No hay pipelines"
@@ -146,62 +114,17 @@ export default function PipelinesPage() {
         title="Eliminar pipeline"
       />
       <Dialog
+        className="max-w-2xl"
         description="Las etapas se guardan en el backend y se muestran dinámicamente en el tablero."
-        onClose={() => setOpen(false)}
-        open={open}
-        title="Crear pipeline"
+        onClose={() => setEditing(null)}
+        open={editing !== null}
+        title={editing === "new" ? "Crear pipeline" : "Editar pipeline"}
       >
-        <form className="space-y-4" onSubmit={(event) => void submit(event)}>
-          <div>
-            <Label htmlFor="pipeline-name">Nombre</Label>
-            <Input
-              id="pipeline-name"
-              required
-              value={form.name}
-              onChange={(event) =>
-                setForm((current) => ({ ...current, name: event.target.value }))
-              }
-            />
-          </div>
-          <div>
-            <Label htmlFor="pipeline-description">Descripción</Label>
-            <Textarea
-              id="pipeline-description"
-              value={form.description}
-              onChange={(event) =>
-                setForm((current) => ({
-                  ...current,
-                  description: event.target.value,
-                }))
-              }
-            />
-          </div>
-          <div>
-            <Label htmlFor="pipeline-stages">
-              Etapas{" "}
-              <span className="text-muted font-normal">(una por línea)</span>
-            </Label>
-            <Textarea
-              id="pipeline-stages"
-              required
-              value={form.stages}
-              onChange={(event) =>
-                setForm((current) => ({
-                  ...current,
-                  stages: event.target.value,
-                }))
-              }
-            />
-          </div>
-          <div className="flex justify-end gap-2">
-            <Button variant="secondary" onClick={() => setOpen(false)}>
-              Cancelar
-            </Button>
-            <Button disabled={create.isPending} type="submit">
-              {create.isPending ? "Creando…" : "Crear pipeline"}
-            </Button>
-          </div>
-        </form>
+        <PipelineForm
+          isFirst={editing === "new" && !pipelines.data?.length}
+          onDone={() => setEditing(null)}
+          pipeline={editing === "new" || !editing ? undefined : editing}
+        />
       </Dialog>
     </>
   );

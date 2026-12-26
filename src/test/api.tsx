@@ -11,8 +11,10 @@ type Handler = (url: URL, init?: RequestInit) => unknown;
 export function stubApi(handler: Handler) {
   const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(String(input), "http://localhost");
+    const result = handler(url, init) ?? page([]);
+    if (result instanceof Response) return Promise.resolve(result);
     return Promise.resolve(
-      new Response(JSON.stringify(handler(url, init) ?? page([])), {
+      new Response(JSON.stringify(result), {
         status: 200,
         headers: { "Content-Type": "application/json" },
       }),
@@ -20,6 +22,22 @@ export function stubApi(handler: Handler) {
   });
   vi.stubGlobal("fetch", fetchMock);
   return fetchMock;
+}
+
+/** Serves GET requests from `resources` and records the body of every write. */
+export function stubResources(resources: Record<string, unknown>) {
+  const writes: { method: string; path: string; body: unknown }[] = [];
+  stubApi((url, init) => {
+    const path = url.pathname.replace("/api/backend/", "");
+    if (init?.method === "GET") return resources[path];
+    writes.push({
+      method: init?.method ?? "",
+      path,
+      body: JSON.parse(String(init?.body ?? "null")) as unknown,
+    });
+    return { data: {} };
+  });
+  return writes;
 }
 
 export function page(items: unknown[], total = items.length, lastPage = 1) {
