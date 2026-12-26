@@ -40,4 +40,13 @@ describe("Can", () => {
     );
     expect(screen.getByText("Sin acceso")).toBeInTheDocument();
   });
+
+  it("shows an action when any of several permissions is held", () => {
+    render(
+      <Can permission={["contacts.create", "contacts.view"]}>
+        <span>Ver</span>
+      </Can>,
+    );
+    expect(screen.getByText("Ver")).toBeInTheDocument();
+  });
 });

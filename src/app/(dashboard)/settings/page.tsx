@@ -87,7 +87,7 @@ const sections = [
     description: "Mueve datos con validación y procesamiento asíncrono.",
     href: "/settings/data",
     icon: ArrowUpDown,
-    permission: "imports.create",
+    permission: ["imports.create", "exports.create"],
     tone: "bg-indigo-50 text-indigo-600",
   },
 ];

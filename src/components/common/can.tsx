@@ -18,14 +18,19 @@ export function Can({
   children,
   fallback = null,
 }: {
-  permission: string;
+  /** With several, any of them is enough. */
+  permission: string | string[];
   children: ReactNode;
   fallback?: ReactNode;
 }) {
   const user = useAuthStore((state) => state.user);
   if (
     !user ||
-    !hasPermission(permission, user.permissions, user.is_platform_admin)
+    ![permission]
+      .flat()
+      .some((key) =>
+        hasPermission(key, user.permissions, user.is_platform_admin),
+      )
   )
     return <>{fallback}</>;
   return <>{children}</>;

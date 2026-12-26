@@ -220,6 +220,35 @@ export function useRevokeInvitation() {
 export function useRoles() {
   return useQuery({ queryKey: queryKeys.roles, queryFn: crmApi.roles.list });
 }
+export function useCreateImport() {
+  return useMutation({ mutationFn: crmApi.imports.create });
+}
+export function useImportBatch(id: number) {
+  return useQuery({
+    queryKey: ["imports", id],
+    queryFn: () => crmApi.imports.get(id),
+    refetchInterval: pollUntilFinished,
+  });
+}
+export function useCreateExport() {
+  return useMutation({ mutationFn: crmApi.exports.create });
+}
+export function useExportBatch(id: number) {
+  return useQuery({
+    queryKey: ["exports", id],
+    queryFn: () => crmApi.exports.get(id),
+    refetchInterval: pollUntilFinished,
+  });
+}
+/** The API allows 120 requests per minute, shared with the rest of the app. */
+function pollUntilFinished(query: {
+  state: { data?: { status: string }; error: unknown };
+}) {
+  const { data, error } = query.state;
+  return error || data?.status === "completed" || data?.status === "failed"
+    ? false
+    : 4000;
+}
 export function useCreateRole() {
   return useInvalidateMutation(crmApi.roles.create, ["roles"]);
 }

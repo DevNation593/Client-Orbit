@@ -4,6 +4,8 @@ import { titleCase } from "@/lib/utils";
 const positive = new Set(["active", "completed", "won", "converted", "open"]);
 const warning = new Set([
   "pending",
+  "queued",
+  "processing",
   "in_progress",
   "proposal",
   "contacted",

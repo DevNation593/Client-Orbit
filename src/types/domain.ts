@@ -359,22 +359,31 @@ export interface AuditLog {
   created_at?: string;
 }
 
+type BatchStatus = "queued" | "processing" | "completed" | "failed";
+
 export interface ImportBatch {
   id: number;
   entity_type: string;
-  status: string;
-  total_rows?: number;
-  processed_rows?: number;
-  failed_rows?: number;
-  errors?: JsonValue[];
+  original_filename?: string;
+  status: BatchStatus;
+  summary?: {
+    processed: number;
+    failed: number;
+    /** At most the first hundred. */
+    errors: { row: number; message: string }[];
+  } | null;
+  error?: string | null;
   created_at?: string;
 }
 
 export interface ExportBatch {
   id: number;
   entity_type: string;
-  status: string;
-  file_path?: string | null;
+  status: BatchStatus;
+  row_count?: number | null;
+  /** Temporary; only sent for completed batches stored in S3. */
+  download_url?: string;
+  error?: string | null;
   created_at?: string;
 }
 

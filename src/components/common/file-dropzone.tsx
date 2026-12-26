@@ -7,10 +7,14 @@ import { cn } from "@/lib/utils";
 export function FileDropzone({
   file,
   accept,
+  inputLabel,
+  disabled = false,
   onFile,
 }: {
   file: File | null;
   accept?: string;
+  inputLabel?: string;
+  disabled?: boolean;
   onFile: (file: File | null) => void;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
@@ -18,11 +22,13 @@ export function FileDropzone({
   return (
     <div
       aria-label="Seleccionar archivo"
+      aria-disabled={disabled}
       className={cn(
         "flex w-full cursor-pointer flex-col items-center justify-center rounded-2xl border border-dashed px-5 py-8 text-center transition-colors",
         dragging
           ? "border-brand bg-brand-soft"
           : "border-border bg-surface-subtle hover:border-brand hover:bg-brand-soft/40",
+        disabled && "cursor-not-allowed opacity-60",
       )}
       onClick={() => inputRef.current?.click()}
       onDragEnter={(event) => {
@@ -34,7 +40,7 @@ export function FileDropzone({
       onDrop={(event) => {
         event.preventDefault();
         setDragging(false);
-        onFile(event.dataTransfer.files[0] ?? null);
+        if (!disabled) onFile(event.dataTransfer.files[0] ?? null);
       }}
       onKeyDown={(event) => {
         if (event.key === "Enter" || event.key === " ")
@@ -52,9 +58,16 @@ export function FileDropzone({
       </span>
       <input
         ref={inputRef}
+        aria-label={inputLabel}
         accept={accept}
         className="sr-only"
-        onChange={(event) => onFile(event.target.files?.[0] ?? null)}
+        disabled={disabled}
+        onChange={(event) => {
+          const selected = event.target.files?.[0] ?? null;
+          // Lets the same file be chosen again after correcting it.
+          event.target.value = "";
+          onFile(selected);
+        }}
         type="file"
       />
     </div>
