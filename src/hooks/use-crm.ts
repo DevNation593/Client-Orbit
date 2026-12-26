@@ -220,6 +220,19 @@ export function useRevokeInvitation() {
 export function useRoles() {
   return useQuery({ queryKey: queryKeys.roles, queryFn: crmApi.roles.list });
 }
+export function useCreateRole() {
+  return useInvalidateMutation(crmApi.roles.create, ["roles"]);
+}
+export function useUpdateRole() {
+  return useInvalidateMutation(
+    ({ id, body }: { id: number; body: unknown }) =>
+      crmApi.roles.update(id, body),
+    ["roles", "users"],
+  );
+}
+export function useDeleteRole() {
+  return useInvalidateMutation(crmApi.roles.remove, ["roles", "users"]);
+}
 export function useRelations(query?: QueryParams) {
   return useQuery({
     queryKey: queryKeys.relations(query),

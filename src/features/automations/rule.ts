@@ -9,7 +9,12 @@ export interface RuleForm {
   conditionOperator: string;
   conditionValue: string;
   actionType: string;
-  actionTitle: string;
+  taskTitle: string;
+  userId: string;
+  emailTo: string;
+  emailSubject: string;
+  emailBody: string;
+  endpointId: string;
 }
 
 export const emptyRule: RuleForm = {
@@ -18,7 +23,12 @@ export const emptyRule: RuleForm = {
   conditionOperator: "eq",
   conditionValue: "",
   actionType: "create_task",
-  actionTitle: "Dar seguimiento",
+  taskTitle: "Dar seguimiento",
+  userId: "",
+  emailTo: "field:email",
+  emailSubject: "",
+  emailBody: "",
+  endpointId: "",
 };
 
 function objects(value: JsonValue | undefined): JsonObject[] {
@@ -39,7 +49,12 @@ export function ruleFrom(automation: Automation): RuleForm {
     conditionOperator: text(condition?.operator) || "eq",
     conditionValue: text(condition?.value),
     actionType: text(action?.type) || emptyRule.actionType,
-    actionTitle: text(action?.title),
+    taskTitle: text(action?.title) || emptyRule.taskTitle,
+    userId: text(action?.user_id),
+    emailTo: text(action?.to) || emptyRule.emailTo,
+    emailSubject: text(action?.subject),
+    emailBody: text(action?.body),
+    endpointId: text(action?.endpoint_id),
   };
 }
 
@@ -49,6 +64,25 @@ export function hiddenParts(automation: Automation) {
     Math.max(0, objects(automation.config.conditions).length - 1) +
     Math.max(0, objects(automation.config.actions).length - 1)
   );
+}
+
+function actionValues(rule: RuleForm): JsonObject {
+  switch (rule.actionType) {
+    case "create_task":
+      return { title: rule.taskTitle };
+    case "assign_user":
+      return { user_id: Number(rule.userId) };
+    case "send_email":
+      return {
+        to: rule.emailTo,
+        subject: rule.emailSubject,
+        body: rule.emailBody,
+      };
+    case "webhook":
+      return { endpoint_id: Number(rule.endpointId) };
+    default:
+      return {};
+  }
 }
 
 /** Applies the form over the stored config, keeping whatever it cannot show. */
@@ -83,7 +117,7 @@ export function configFrom(rule: RuleForm, stored: JsonObject = {}) {
       {
         ...(action?.type === rule.actionType ? action : {}),
         type: rule.actionType,
-        title: rule.actionTitle,
+        ...actionValues(rule),
       },
       ...otherActions,
     ],

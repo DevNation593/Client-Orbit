@@ -1,13 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import {
-  page,
-  renderWithQuery,
-  signIn,
-  stubApi,
-  stubResources,
-} from "@/test/api";
+import { renderWithQuery, signIn, stubApi, stubResources } from "@/test/api";
 import PipelinesPage from "./page";
 
 const stage = (id: number, name: string, position: number, extra = {}) => ({
@@ -36,10 +30,6 @@ const pipelines = {
     },
   ],
 };
-const deals = page([
-  { id: 1, name: "A", pipeline_id: 1, stage_id: 10, value: 1, currency: "USD" },
-]);
-
 beforeEach(() => signIn({ is_platform_admin: true }));
 afterEach(() => vi.unstubAllGlobals());
 
@@ -51,7 +41,7 @@ const openEditor = async () => {
 };
 
 it("leaves the stages out of the request when only the name changes", async () => {
-  const writes = stubResources({ pipelines, deals });
+  const writes = stubResources({ pipelines });
   renderWithQuery(<PipelinesPage />);
   const dialog = await openEditor();
   await userEvent.clear(dialog.getByLabelText("Nombre"));
@@ -74,7 +64,7 @@ it("leaves the stages out of the request when only the name changes", async () =
 });
 
 it("keeps stage ids when stages are reordered, renamed and added", async () => {
-  const writes = stubResources({ pipelines, deals });
+  const writes = stubResources({ pipelines });
   renderWithQuery(<PipelinesPage />);
   const dialog = await openEditor();
   await userEvent.click(
@@ -111,33 +101,21 @@ it("keeps stage ids when stages are reordered, renamed and added", async () => {
   ]);
 });
 
-it("does not allow removing a stage that still has deals", async () => {
-  stubResources({ pipelines, deals });
+it("only offers removal for stages that are not saved yet", async () => {
+  stubResources({ pipelines });
   renderWithQuery(<PipelinesPage />);
   const dialog = await openEditor();
-  await waitFor(() =>
-    expect(
-      dialog.getByRole("button", { name: "Quitar Propuesta" }),
-    ).toBeEnabled(),
-  );
-  expect(dialog.getByRole("button", { name: "Quitar Nuevo" })).toBeDisabled();
-});
-
-it("does not allow removing stages while deals cannot be checked", async () => {
-  stubResources({
-    pipelines,
-    deals: { ...deals, meta: { total: 5000, last_page: 50 } },
-  });
-  renderWithQuery(<PipelinesPage />);
-  const dialog = await openEditor();
-  await dialog.findByText(/No se pudo comprobar/);
+  // The API ignores omitted stages, so removing a saved one would do nothing.
   expect(
-    dialog.getByRole("button", { name: "Quitar Propuesta" }),
-  ).toBeDisabled();
+    dialog.queryByRole("button", { name: "Quitar Nuevo" }),
+  ).not.toBeInTheDocument();
+  await userEvent.click(dialog.getByRole("button", { name: "Añadir etapa" }));
+  await userEvent.click(dialog.getByRole("button", { name: "Quitar etapa 4" }));
+  expect(dialog.queryByLabelText("Etapa 4")).not.toBeInTheDocument();
 });
 
 it("creates a pipeline with its closing stage marked as won", async () => {
-  const writes = stubResources({ pipelines, deals });
+  const writes = stubResources({ pipelines });
   renderWithQuery(<PipelinesPage />);
   await userEvent.click(
     await screen.findByRole("button", { name: "Nuevo pipeline" }),
@@ -165,7 +143,7 @@ it("keeps the editor open and shows why the API refused", async () => {
         }),
         { status: 422, headers: { "Content-Type": "application/json" } },
       );
-    return url.pathname.endsWith("/pipelines") ? pipelines : deals;
+    return url.pathname.endsWith("/pipelines") ? pipelines : undefined;
   });
   renderWithQuery(<PipelinesPage />);
   const dialog = await openEditor();
@@ -179,7 +157,7 @@ it("keeps the editor open and shows why the API refused", async () => {
 
 it("hides the management actions without permission", async () => {
   signIn({ permissions: ["pipelines.view"] });
-  stubResources({ pipelines, deals });
+  stubResources({ pipelines });
   renderWithQuery(<PipelinesPage />);
   await screen.findByText("Ventas");
   expect(

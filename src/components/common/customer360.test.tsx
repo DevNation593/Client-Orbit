@@ -40,3 +40,26 @@ it("tells the user when the download fails", async () => {
     "No se pudo descargar",
   );
 });
+
+it("saves the file when the API streams it instead of linking to it", async () => {
+  vi.stubGlobal("fetch", () =>
+    Promise.resolve(
+      new Response("%PDF", { headers: { "Content-Type": "application/pdf" } }),
+    ),
+  );
+  const open = vi.fn();
+  vi.stubGlobal("open", open);
+  URL.createObjectURL = vi.fn(() => "blob:file");
+  URL.revokeObjectURL = vi.fn();
+  const downloads: string[] = [];
+  const click = vi
+    .spyOn(HTMLAnchorElement.prototype, "click")
+    .mockImplementation(function (this: HTMLAnchorElement) {
+      downloads.push(`${this.download} ${this.href}`);
+    });
+  renderWithQuery(panels);
+  await userEvent.click(screen.getByText("contrato.pdf"));
+  await waitFor(() => expect(downloads).toEqual(["contrato.pdf blob:file"]));
+  expect(open).not.toHaveBeenCalled();
+  click.mockRestore();
+});

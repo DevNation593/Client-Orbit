@@ -222,7 +222,7 @@ export function Customer360Panels({
                     key={file.id}
                     onClick={() => {
                       setDownloadFailed(false);
-                      openFile(file.id).catch(() => setDownloadFailed(true));
+                      openFile(file).catch(() => setDownloadFailed(true));
                     }}
                     type="button"
                   >

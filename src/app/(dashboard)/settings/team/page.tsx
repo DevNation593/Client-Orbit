@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import { Copy, ShieldCheck, UserPlus } from "lucide-react";
+import { Copy, UserPlus } from "lucide-react";
 import {
   useInviteUser,
   useInvitations,
@@ -10,6 +10,8 @@ import {
   useUpdateUserRole,
   useUsers,
 } from "@/hooks/use-crm";
+import { RolesCard } from "@/features/roles/components/roles-card";
+import { useAuthStore } from "@/lib/auth-store";
 import { ApiError } from "@/lib/api/error";
 import { PageHeader } from "@/components/common/page-header";
 import { ErrorState } from "@/components/common/async-state";
@@ -37,6 +39,8 @@ export default function TeamSettingsPage() {
     {},
   );
   const [roleError, setRoleError] = useState<string | null>(null);
+  const currentUserId = useAuthStore((state) => state.user?.id);
+  const refreshSession = useAuthStore((state) => state.refresh);
   const users = useUsers({ page, per_page: 50 });
   const roles = useRoles();
   const invitations = useInvitations();
@@ -81,6 +85,7 @@ export default function TeamSettingsPage() {
         id: userId,
         body: { role_id: Number(roleId) },
       });
+      if (userId === currentUserId) await refreshSession();
     } catch (error) {
       setRoleError(
         error instanceof ApiError
@@ -139,13 +144,8 @@ export default function TeamSettingsPage() {
           </Can>
         }
       />
-      {users.isError || roles.isError ? (
-        <ErrorState
-          onRetry={() => {
-            void users.refetch();
-            void roles.refetch();
-          }}
-        />
+      {users.isError ? (
+        <ErrorState onRetry={() => void users.refetch()} />
       ) : (
         <div className="grid gap-6 lg:grid-cols-[1.3fr_0.7fr]">
           <Card>
@@ -172,25 +172,36 @@ export default function TeamSettingsPage() {
                       </p>
                     </div>
                     <StatusBadge value={membership.status} />
-                    <Select
-                      aria-label={"Rol de " + membership.user.name}
-                      className="w-auto min-w-[150px]"
-                      disabled={updateRole.isPending}
-                      value={roleValue(
-                        membership.user.id,
-                        membership.role?.id ?? membership.role_id,
-                      )}
-                      onChange={(event) =>
-                        void changeRole(membership.user.id, event.target.value)
-                      }
-                    >
-                      <option value="">Sin rol</option>
-                      {roles.data?.map((role) => (
-                        <option key={role.id} value={role.id}>
-                          {role.name}
+                    {roles.isError ? (
+                      <span className="text-sm font-semibold">
+                        {membership.role?.name ?? "Sin rol"}
+                      </span>
+                    ) : (
+                      <Select
+                        aria-label={"Rol de " + membership.user.name}
+                        className="w-auto min-w-[150px]"
+                        disabled={updateRole.isPending}
+                        value={roleValue(
+                          membership.user.id,
+                          membership.role?.id ?? membership.role_id,
+                        )}
+                        onChange={(event) =>
+                          void changeRole(
+                            membership.user.id,
+                            event.target.value,
+                          )
+                        }
+                      >
+                        <option disabled value="">
+                          Sin rol
                         </option>
-                      ))}
-                    </Select>
+                        {roles.data?.map((role) => (
+                          <option key={role.id} value={role.id}>
+                            {role.name}
+                          </option>
+                        ))}
+                      </Select>
+                    )}
                   </div>
                 ))}
                 {!users.isLoading && !users.data?.items.length ? (
@@ -201,27 +212,7 @@ export default function TeamSettingsPage() {
               </div>
             </CardContent>
           </Card>
-          <Card>
-            <CardHeader>
-              <CardTitle>Roles disponibles</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              {roles.data?.map((role) => (
-                <div
-                  className="border-border rounded-xl border p-3"
-                  key={role.id}
-                >
-                  <div className="flex items-center gap-2">
-                    <ShieldCheck className="text-brand" size={16} />
-                    <p className="font-semibold">{role.name}</p>
-                  </div>
-                  <p className="text-muted mt-1 text-xs">
-                    {role.permissions?.length ?? 0} permisos configurados
-                  </p>
-                </div>
-              ))}
-            </CardContent>
-          </Card>
+          <RolesCard />
         </div>
       )}
       {invitations.data?.length ? (

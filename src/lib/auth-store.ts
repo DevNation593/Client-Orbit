@@ -11,6 +11,8 @@ interface AuthState {
   ready: boolean;
   loading: boolean;
   bootstrap: () => Promise<void>;
+  /** Reloads the user, e.g. after their permissions change. */
+  refresh: () => Promise<void>;
   setSession: (session: { user: User; tenant: Tenant }) => void;
   selectTenant: (tenant: Tenant) => Promise<void>;
   logout: () => Promise<void>;
@@ -45,6 +47,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       });
     }
   },
+  refresh: async () => get().setSession(await authApi.me()),
   setSession: (session) =>
     set({
       user: session.user,
@@ -55,12 +58,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     }),
   selectTenant: async (tenant) => {
     await authApi.selectTenant(tenant.id);
-    const session = await authApi.me();
-    set({
-      user: session.user,
-      tenant: session.tenant,
-      tenants: session.user.tenants ?? [],
-    });
+    await get().refresh();
   },
   logout: async () => {
     try {

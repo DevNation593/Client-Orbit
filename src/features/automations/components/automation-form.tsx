@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
+import { ActionFields } from "./action-fields";
 import { configFrom, emptyRule, hiddenParts, ruleFrom } from "../rule";
 
 const eventLabels: Record<string, string> = {
@@ -20,14 +21,22 @@ const eventLabels: Record<string, string> = {
 
 const operatorLabels: Record<string, string> = {
   eq: "es igual a",
+  neq: "es distinto de",
   gt: "es mayor que",
+  gte: "es mayor o igual que",
+  lt: "es menor que",
+  lte: "es menor o igual que",
   contains: "contiene",
+  starts_with: "empieza por",
+  is_null: "está vacío",
+  not_null: "no está vacío",
 };
 
 const actionLabels: Record<string, string> = {
   create_task: "Crear tarea",
-  assign_owner: "Asignar responsable",
+  assign_user: "Asignar responsable",
   send_email: "Enviar correo",
+  webhook: "Llamar a un webhook",
 };
 
 export function AutomationForm({
@@ -66,14 +75,13 @@ export function AutomationForm({
     update.mutate(
       {
         id: automation.id,
+        // The API validates the whole record on every update.
         body: {
           name,
-          ...(ruleChanged
-            ? {
-                event_type: rule.eventType,
-                config: configFrom(rule, automation.config),
-              }
-            : {}),
+          event_type: rule.eventType,
+          config: ruleChanged
+            ? configFrom(rule, automation.config)
+            : automation.config,
         },
       },
       { onSuccess: onDone },
@@ -138,6 +146,7 @@ export function AutomationForm({
           </Select>
           <Input
             aria-label="Valor de la condición"
+            disabled={rule.conditionOperator.endsWith("_null")}
             placeholder="Valor"
             value={rule.conditionValue}
             onChange={(event) =>
@@ -163,17 +172,14 @@ export function AutomationForm({
           >
             <Options labels={actionLabels} selected={rule.actionType} />
           </Select>
-          <Input
-            aria-label="Descripción de la acción"
-            placeholder="Descripción de la acción"
-            value={rule.actionTitle}
-            onChange={(event) =>
-              setRule((current) => ({
-                ...current,
-                actionTitle: event.target.value,
-              }))
-            }
-          />
+          <div>
+            <ActionFields
+              onChange={(values) =>
+                setRule((current) => ({ ...current, ...values }))
+              }
+              rule={rule}
+            />
+          </div>
         </div>
       </BuilderStep>
       {hidden ? (

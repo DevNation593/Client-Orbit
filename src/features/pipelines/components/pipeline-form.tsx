@@ -2,11 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { ArrowDown, ArrowUp, Plus, X } from "lucide-react";
-import {
-  useAllDeals,
-  useCreatePipeline,
-  useUpdatePipeline,
-} from "@/hooks/use-crm";
+import { useCreatePipeline, useUpdatePipeline } from "@/hooks/use-crm";
 import type { Pipeline } from "@/types/domain";
 import { FormError } from "@/components/common/form-error";
 import { Button } from "@/components/ui/button";
@@ -74,21 +70,10 @@ export function PipelineForm({
   const [description, setDescription] = useState(pipeline?.description ?? "");
   const [isDefault, setIsDefault] = useState(pipeline?.is_default ?? isFirst);
   const [rows, setRows] = useState(initialRows);
-  const deals = useAllDeals();
   const create = useCreatePipeline();
   const update = useUpdatePipeline();
   const pending = create.isPending || update.isPending;
-  const dealsUnknown = deals.isError || deals.data?.complete === false;
 
-  // Removing a stage could orphan its deals, so it needs proof it is empty.
-  const canRemove = (row: StageRow) => {
-    if (rows.length === 1) return false;
-    if (!row.id) return true;
-    return (
-      deals.data?.complete === true &&
-      !deals.data.items.some((deal) => deal.stage_id === row.id)
-    );
-  };
   const change = (index: number, values: Partial<StageRow>) =>
     setRows((current) =>
       current.map((row, position) =>
@@ -217,19 +202,21 @@ export function PipelineForm({
                   >
                     <ArrowDown size={15} />
                   </Button>
-                  <Button
-                    aria-label={`Quitar ${label}`}
-                    disabled={!canRemove(row)}
-                    size="icon"
-                    variant="ghost"
-                    onClick={() =>
-                      setRows((current) =>
-                        current.filter((entry) => entry.key !== row.key),
-                      )
-                    }
-                  >
-                    <X size={15} />
-                  </Button>
+                  {row.id ? null : (
+                    <Button
+                      aria-label={`Quitar ${label}`}
+                      disabled={rows.length === 1}
+                      size="icon"
+                      variant="ghost"
+                      onClick={() =>
+                        setRows((current) =>
+                          current.filter((entry) => entry.key !== row.key),
+                        )
+                      }
+                    >
+                      <X size={15} />
+                    </Button>
+                  )}
                 </div>
               </li>
             );
@@ -256,9 +243,7 @@ export function PipelineForm({
         </Button>
         {pipeline ? (
           <p className="text-muted mt-2 text-xs">
-            {dealsUnknown
-              ? "No se pudo comprobar qué etapas tienen oportunidades, así que no se pueden quitar las existentes."
-              : "Las etapas con oportunidades no se pueden quitar: muévelas antes a otra etapa."}
+            La API todavía no permite quitar etapas ya guardadas.
           </p>
         ) : null}
       </fieldset>

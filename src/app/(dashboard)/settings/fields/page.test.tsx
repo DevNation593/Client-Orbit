@@ -50,6 +50,9 @@ it("updates the label, the options and whether it is required", async () => {
         method: "PATCH",
         path: "field-definitions/4",
         body: {
+          entity_type: "contacts",
+          name: "canal",
+          type: "select",
           label: "Canal de origen",
           required: true,
           options: ["Web", "Feria", "Referido"],

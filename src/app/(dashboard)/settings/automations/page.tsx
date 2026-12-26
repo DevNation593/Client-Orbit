@@ -92,7 +92,13 @@ export default function AutomationsPage() {
                           onClick={() =>
                             update.mutate({
                               id: automation.id,
-                              body: { active: !automation.active },
+                              // The API validates the whole record on every update.
+                              body: {
+                                name: automation.name,
+                                event_type: automation.event_type,
+                                config: automation.config,
+                                active: !automation.active,
+                              },
                             })
                           }
                         >

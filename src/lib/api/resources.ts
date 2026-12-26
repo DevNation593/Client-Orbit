@@ -245,8 +245,6 @@ export const crmApi = {
   files: {
     list: (query?: QueryParams) => getPaginated<FileRecord>("files", query),
     upload: (body: FormData) => apiClient.post<FileRecord>("files", body),
-    download: (id: number) =>
-      apiClient.get<{ url: string }>(`files/${id}/download`),
     remove: (id: number) =>
       apiClient.delete<{ deleted: boolean }>(`files/${id}`),
   },

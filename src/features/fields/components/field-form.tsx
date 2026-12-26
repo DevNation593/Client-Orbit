@@ -92,7 +92,13 @@ export function FieldForm({
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    const editable = {
+    // The API validates the whole definition, on updates too.
+    const body = {
+      ...(target.kind === "builtin"
+        ? { entity_type: target.entityType }
+        : { entity_definition_id: target.entityDefinitionId }),
+      name: form.name,
+      type: form.type,
       label: form.label,
       required: form.required,
       options: ["select", "multi_select"].includes(form.type)
@@ -102,21 +108,8 @@ export function FieldForm({
             .filter(Boolean)
         : undefined,
     };
-    if (field) {
-      update.mutate({ id: field.id, body: editable }, { onSuccess: onDone });
-      return;
-    }
-    create.mutate(
-      {
-        ...(target.kind === "builtin"
-          ? { entity_type: target.entityType }
-          : { entity_definition_id: target.entityDefinitionId }),
-        name: form.name,
-        type: form.type,
-        ...editable,
-      },
-      { onSuccess: onDone },
-    );
+    if (field) update.mutate({ id: field.id, body }, { onSuccess: onDone });
+    else create.mutate(body, { onSuccess: onDone });
   };
 
   return (

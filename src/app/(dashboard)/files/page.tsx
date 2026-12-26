@@ -38,7 +38,7 @@ export default function FilesPage() {
     onSuccess: () => client.invalidateQueries({ queryKey: ["files"] }),
   });
   const download = async (item: FileRecord) => {
-    await openFile(item.id);
+    await openFile(item);
   };
   return (
     <>
